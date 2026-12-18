@@ -59,7 +59,8 @@ jobs:
           # 차트 디렉터리 밖의 YAML(argocd/ 의 Application 등)도 함께 검사한다
           # 차트 안 파일(values · templates)은 그대로는 매니페스트가 아니라 렌더링 결과로 검사한다
           mapfile -t plain < <(
-            find argocd addon apps \( -name '*.yaml' -o -name '*.yml' \) \
+            # Helm values 파일(values*.yaml)은 매니페스트가 아니라 kind 가 없으므로 뺀다 (addon 의 Application 이 차트에 넘기는 값)
+            find argocd addon apps \( -name '*.yaml' -o -name '*.yml' \) -not -name 'values*.yaml' \
               | while read -r f; do
                   d="$(dirname "$f")"
                   skip=false
