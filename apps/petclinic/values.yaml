@@ -1,0 +1,86 @@
+# 모든 사이트 공통 기본값. 사이트별 값(레지스트리 · 태그 · 복제 수 · 외부 노출)은 values-<site>.yaml 이 덮어쓴다
+#   values-azure-prod.yaml  AKS · ns prod-petclinic · ACR
+#   values-azure-dev.yaml   AKS · ns dev-petclinic  · ACR
+#   values-aws-prod.yaml    EKS · ns prod           · ECR · ALB(Gateway API)
+# 구성은 gallery-eks 의 k8s/apps/gallery 매니페스트를 차트로 옮긴 것이다 (DB 는 클러스터 밖 Azure MySQL · RDS 를 쓰므로 뺐다)
+
+# 앱마다 같은 모양의 블록을 둔다. 템플릿은 web · was 를 차례로 돌며 Deployment · Service · ConfigMap · PDB 를 만든다
+web:
+  enabled: true
+  image:
+    # 레지스트리 주소 포함 (사이트 파일에서 정한다)
+    repository: ""
+    # app 저장소 bump-k8s 가 main 병합 때마다 커밋 SHA 7자리로 바꾼다 (사이트 파일의 값)
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  # 컨테이너 포트. Service 는 80 으로 받아 이 포트로 넘긴다
+  containerPort: 8080
+
+  # ConfigMap 으로 만들어 envFrom 으로 넣는다
+  config: {}
+  # DB 계정 등 민감한 값이 든 Secret 이름 (External Secrets 가 만든다). 비우면 넣지 않는다
+  secretName: ""
+
+  # 시작 전에 이 주소가 열릴 때까지 기다린다 (예: was:80). 비우면 initContainer 를 넣지 않는다
+  waitFor: ""
+
+  # Spring Boot Actuator health group. 비우면 probe 를 넣지 않는다
+  probes:
+    liveness: /actuator/health/liveness
+    readiness: /actuator/health/readiness
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+was:
+  enabled: true
+  image:
+    repository: ""
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  containerPort: 8080
+  config:
+    LOGGING_LEVEL_ROOT: INFO
+  secretName: ""
+  waitFor: ""
+  probes:
+    liveness: /actuator/health/liveness
+    readiness: /actuator/health/readiness
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+# 파드 공통 보안 설정 (gallery-eks 와 같은 값)
+podSecurityContext:
+  fsGroup: 10001
+
+# 외부 노출 (Gateway API). 경로별로 web · was 에 나눠 보낸다
+gateway:
+  enabled: false
+  # GatewayClass 를 이 차트가 만들지 여부와 그 설정 (클러스터 범위라 클러스터마다 한 릴리스만 만든다)
+  createClass: false
+  className: ""
+  controllerName: ""
+  # EKS ALB 전용: LoadBalancerConfiguration (scheme 등). 비우면 만들지 않는다
+  awsLoadBalancer: {}
+  routes:
+    - path: /api
+      service: was
+    - path: /
+      service: web

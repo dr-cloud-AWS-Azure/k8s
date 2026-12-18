@@ -1,0 +1,15 @@
+# site: azure-dev (AKS · ACR, ns dev-petclinic). values.yaml 위에 얹힌다
+# image.tag 는 app 저장소 bump-k8s 가 yq 로 바꾼다 (.web.image.tag · .was.image.tag). 키 이름을 바꾸면 app 워크플로도 고친다
+web:
+  image:
+    repository: failoverdracr.azurecr.io/failover-dr-petclinic-web
+    tag: latest
+
+was:
+  image:
+    repository: failoverdracr.azurecr.io/failover-dr-petclinic-was
+    tag: latest
+
+# AKS 외부 노출 방식(Application Gateway for Containers · App Routing)을 정한 뒤 켠다
+gateway:
+  enabled: false

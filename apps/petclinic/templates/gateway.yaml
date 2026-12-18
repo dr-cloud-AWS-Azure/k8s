@@ -1,0 +1,64 @@
+{{- /* 외부 노출: Gateway(LB) 하나와 경로별 HTTPRoute. gallery-eks 의 app-gateway.yaml · httproute.yaml 구성 */ -}}
+{{- with .Values.gateway }}
+{{- if .enabled }}
+{{- if .createClass }}
+---
+# 클러스터 범위 리소스. 같은 클러스터에서 한 릴리스만 만든다 (createClass)
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ .className }}
+spec:
+  controllerName: {{ required "gateway.controllerName 이 필요합니다" .controllerName }}
+{{- end }}
+{{- if .awsLoadBalancer }}
+---
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: lb-configuration
+spec:
+  {{- toYaml .awsLoadBalancer | nindent 2 }}
+{{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: petclinic
+  labels:
+    {{- include "petclinic.labels" $ | nindent 4 }}
+spec:
+  gatewayClassName: {{ required "gateway.className 이 필요합니다" .className }}
+  {{- if .awsLoadBalancer }}
+  infrastructure:
+    parametersRef:
+      group: gateway.k8s.aws
+      kind: LoadBalancerConfiguration
+      name: lb-configuration
+  {{- end }}
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: petclinic
+  labels:
+    {{- include "petclinic.labels" $ | nindent 4 }}
+spec:
+  parentRefs:
+    - name: petclinic
+  rules:
+    {{- range .routes }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .path }}
+      backendRefs:
+        - name: {{ .service }}
+          port: 80
+    {{- end }}
+{{- end }}
+{{- end }}

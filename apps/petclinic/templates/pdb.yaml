@@ -1,0 +1,17 @@
+{{- range $name := list "web" "was" }}
+{{- $app := index $.Values $name }}
+{{- if and $app.enabled $app.pdb.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "petclinic.labels" $ | nindent 4 }}
+spec:
+  minAvailable: {{ $app.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "petclinic.selector" $name | nindent 6 }}
+{{- end }}
+{{- end }}

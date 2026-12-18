@@ -1,0 +1,94 @@
+{{- /* web · was 를 같은 모양으로 만든다. 블록 구조는 values.yaml 참고 */ -}}
+{{- range $name := list "web" "was" }}
+{{- $app := index $.Values $name }}
+{{- if $app.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "petclinic.labels" $ | nindent 4 }}
+spec:
+  replicas: {{ $app.replicas }}
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 25%
+      maxSurge: 25%
+
+  selector:
+    matchLabels:
+      {{- include "petclinic.selector" $name | nindent 6 }}
+
+  template:
+    metadata:
+      labels:
+        {{- include "petclinic.selector" $name | nindent 8 }}
+      annotations:
+        # ConfigMap 이 바뀌면 파드를 다시 띄운다
+        checksum/config: {{ toYaml $app.config | sha256sum }}
+    spec:
+      {{- with $.Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      {{- with $app.waitFor }}
+      initContainers:
+        - name: wait
+          image: busybox:1.37
+          command: ["sh", "-c"]
+          args:
+            - {{ printf "until nc -z -w 2 %s %s; do echo \"$(date +%%T) waiting for %s\"; sleep 3; done; echo \"$(date +%%T) %s is ready\"" (splitList ":" . | first) (splitList ":" . | last) . . | quote }}
+      {{- end }}
+
+      containers:
+        - name: {{ $name }}
+          image: {{ required (printf "%s.image.repository 를 사이트 values 파일에 넣어야 합니다" $name) $app.image.repository }}:{{ $app.image.tag }}
+          imagePullPolicy: {{ $app.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.containerPort }}
+
+          {{- if or $app.config $app.secretName }}
+          envFrom:
+            {{- if $app.config }}
+            - configMapRef:
+                name: {{ $name }}
+            {{- end }}
+            {{- with $app.secretName }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          {{- end }}
+
+          resources:
+            {{- toYaml $app.resources | nindent 12 }}
+
+          {{- with $app.probes.liveness }}
+          livenessProbe:
+            httpGet:
+              path: {{ . }}
+              port: http
+            initialDelaySeconds: 10
+            timeoutSeconds: 1
+            periodSeconds: 10
+            successThreshold: 1
+            failureThreshold: 3
+          {{- end }}
+
+          {{- with $app.probes.readiness }}
+          readinessProbe:
+            httpGet:
+              path: {{ . }}
+              port: http
+            initialDelaySeconds: 5
+            timeoutSeconds: 1
+            periodSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+          {{- end }}
+{{- end }}
+{{- end }}

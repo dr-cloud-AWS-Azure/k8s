@@ -1,0 +1,23 @@
+# site: aws-prod (EKS · ECR(서울), ns prod). values.yaml 위에 얹힌다
+# image.tag 는 app 저장소 bump-k8s 가 yq 로 바꾼다 (.web.image.tag · .was.image.tag). 키 이름을 바꾸면 app 워크플로도 고친다
+# Pilot Light: 평상시에는 띄우지 않고, DR 전환 때 replicas 를 늘린다
+web:
+  replicas: 0
+  image:
+    repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/failover-dr-petclinic-web
+    tag: latest
+
+was:
+  replicas: 0
+  image:
+    repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/failover-dr-petclinic-was
+    tag: latest
+
+# EKS Auto Mode 의 ALB 를 Gateway API 로 만든다 (gallery-eks app-gateway.yaml 과 같은 구성)
+gateway:
+  enabled: true
+  createClass: true
+  className: alb
+  controllerName: eks.amazonaws.com/gateway-alb
+  awsLoadBalancer:
+    scheme: internet-facing

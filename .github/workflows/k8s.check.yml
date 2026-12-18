@@ -1,0 +1,79 @@
+name: k8s check
+
+# 배포는 Argo CD 가 main 을 동기화해서 한다(push 방식 CD 없음). 이 워크플로는 병합 전 검증만 한다
+#   1) Chart.yaml 이 있는 디렉터리(차트)마다 helm lint, 그리고 values-<site>.yaml 마다 helm template
+#   2) 렌더링 결과와 차트 밖 YAML(argocd/ 의 Application 등)을 kubeconform 으로 스키마 검사 (CRD 는 CRDs-catalog 스키마)
+on:
+  push:
+    branches: [dev, "feat/**"]
+  pull_request:
+    branches: [dev, main]
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+env:
+  KUBECONFORM_VERSION: "v0.8.0"
+  # 클러스터 버전에 맞춘다 (AKS · EKS 중 낮은 쪽)
+  K8S_VERSION: "1.34.0"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # helm 은 ubuntu-latest 러너에 기본으로 들어 있다
+      - name: Setup kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+          helm version --short
+
+      # 사이트마다 실제로 배포될 모습을 만든다. values-<site>.yaml 이 없는 차트는 values.yaml 만으로 렌더링한다
+      - name: Helm Lint and Template
+        run: |
+          mkdir -p /tmp/rendered
+          status=0
+          while IFS= read -r chart_file; do
+            chart="$(dirname "$chart_file")"
+            sites=("$chart"/values-*.yaml)
+            [ -e "${sites[0]}" ] || sites=("")
+            for v in "${sites[@]}"; do
+              args=(); name="$(echo "$chart" | tr '/' '_')"
+              [ -n "$v" ] && { args=(-f "$v"); name="${name}_$(basename "$v" .yaml)"; }
+              echo "::group::$chart ${v:+(-f $v)}"
+              helm lint "$chart" "${args[@]}" || { echo "::error file=$chart_file::helm lint 실패 ${v}"; status=1; }
+              helm template "$(basename "$chart")" "$chart" "${args[@]}" > "/tmp/rendered/$name.yaml" \
+                || { echo "::error file=$chart_file::helm template 실패 ${v}"; status=1; }
+              echo "::endgroup::"
+            done
+          done < <(find apps addon -name Chart.yaml -not -path '*/charts/*' | sort)
+          exit $status
+
+      - name: Schema Check
+        run: |
+          # 차트 디렉터리 밖의 YAML(argocd/ 의 Application 등)도 함께 검사한다
+          # 차트 안 파일(values · templates)은 그대로는 매니페스트가 아니라 렌더링 결과로 검사한다
+          mapfile -t plain < <(
+            find argocd addon apps \( -name '*.yaml' -o -name '*.yml' \) \
+              | while read -r f; do
+                  d="$(dirname "$f")"
+                  skip=false
+                  while [ "$d" != "." ]; do
+                    [ -f "$d/Chart.yaml" ] && { skip=true; break; }
+                    d="$(dirname "$d")"
+                  done
+                  [ "$skip" = false ] && echo "$f"
+                done
+          )
+          targets=(/tmp/rendered "${plain[@]}")
+          kubeconform -strict -summary -output pretty \
+            -kubernetes-version "$K8S_VERSION" \
+            -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            "${targets[@]}"

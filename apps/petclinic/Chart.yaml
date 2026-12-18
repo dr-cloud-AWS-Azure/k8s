@@ -1,0 +1,6 @@
+apiVersion: v2
+name: petclinic
+description: petclinic web · was 를 한 번에 배포하는 차트
+type: application
+# 차트 자체의 버전. 템플릿을 바꾸면 올린다 (이미지 태그와는 무관)
+version: 0.1.0

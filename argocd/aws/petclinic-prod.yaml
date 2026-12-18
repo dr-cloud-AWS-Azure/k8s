@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: petclinic-prod
+  namespace: argocd
+
+  # Application 을 삭제하면 Argo CD 가 배포한 리소스(LB 포함)도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # prod 는 main 을 따라간다. Pilot Light 라 평상시 replicas 0 (values-aws-prod.yaml)
+  source:
+    repoURL: https://github.com/dr-cloud-AWS-Azure/k8s.git
+    targetRevision: main
+    path: apps/petclinic
+    helm:
+      # values.yaml 은 기본으로 읽힌다. 사이트 파일이 그 위에 얹힌다
+      valueFiles:
+        - values-aws-prod.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: prod
+
+  syncPolicy:
+    automated:
+      # Git 에서 삭제한 리소스는 클러스터에서도 삭제한다
+      prune: true
+      # 클러스터에서 직접 변경한 내용은 Git 상태로 되돌린다
+      selfHeal: true
+    syncOptions:
+      # 차트는 namespace 를 만들지 않으므로 Argo CD 가 만든다
+      - CreateNamespace=true
