@@ -1,0 +1,26 @@
+# RDS 조회 전용 계정(exporter) 비밀번호. External Secrets 가 Secrets Manager(서울) 의 JSON 값을 읽어 Secret 을 만든다
+# Secrets Manager 비밀 failover-dr/k8s/mysql-exporter-rds 값: {"password": "..."}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mysql-exporter-rds
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws
+
+  target:
+    # prometheus-mysql-exporter 의 mysql.existingPasswordSecret 과 같은 이름 · 키
+    name: mysql-exporter-rds
+    template:
+      engineVersion: v2
+      data:
+        password: "{{ .password }}"
+
+  dataFrom:
+    - extract:
+        key: failover-dr/k8s/mysql-exporter-rds

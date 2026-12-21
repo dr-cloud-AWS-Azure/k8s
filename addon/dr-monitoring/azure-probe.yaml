@@ -1,0 +1,107 @@
+# Azure(Active) 외부 감시. AWS 의 Prometheus 가 Blackbox Exporter 를 거쳐 30초마다 확인한다
+# 대상이 셋이라 장애 위치를 나눠 볼 수 있다: 서비스만 실패(앱) · DNS 실패(이름 해석) · AKS 실패(클러스터)
+
+# ① 서비스 주소
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: azure-site
+  namespace: monitoring
+  annotations:
+    # CRD 가 아직 없으면 dry-run 을 건너뛰고 재시도한다
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  # 알림 규칙이 이 이름(job)으로 결과를 찾는다
+  jobName: azure-site
+  interval: 30s
+  module: http_2xx
+  prober:
+    # Blackbox Exporter Service (릴리스 이름 addon-blackbox-exporter)
+    url: addon-blackbox-exporter-prometheus-blackbox-exporter.monitoring:9115
+  targets:
+    staticConfig:
+      labels:
+        site: azure
+        check: service
+      static:
+        # TODO: AKS 외부 노출(Gateway) 주소가 정해지면 바꾼다. 지금은 자리표시 값이다
+        - https://petclinic.azure.example.invalid/
+
+---
+
+# ② Azure DNS: 공용 리졸버 두 곳에 같은 이름을 물어본다. 리졸버 한 곳의 문제와 Azure DNS 문제를 구분한다
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: azure-dns
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  jobName: azure-dns
+  interval: 30s
+  module: dns_azure_a
+  prober:
+    url: addon-blackbox-exporter-prometheus-blackbox-exporter.monitoring:9115
+  targets:
+    staticConfig:
+      labels:
+        site: azure
+        check: dns
+      static:
+        # 대상은 질의할 DNS 서버다. 질의할 이름은 Blackbox 모듈(dns_azure_a)에 있다
+        # TODO: Azure DNS 영역을 만들면 그 영역의 이름 서버(ns1-XX.azure-dns.com 등)도 추가한다
+        - 8.8.8.8:53
+        - 1.1.1.1:53
+
+---
+
+# ③ AKS API 서버 (failover-dr-aks-main)
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: azure-aks
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  jobName: azure-aks
+  interval: 30s
+  module: http_aks_readyz
+  prober:
+    url: addon-blackbox-exporter-prometheus-blackbox-exporter.monitoring:9115
+  targets:
+    staticConfig:
+      labels:
+        site: azure
+        check: aks
+        cluster: failover-dr-aks-main
+      static:
+        # TODO: AKS 를 만든 뒤 API 서버 FQDN 으로 바꾼다 (az aks show -n failover-dr-aks-main -g failover-dr-rg-main --query fqdn)
+        # 비공개(private) 클러스터면 AWS 에서 닿지 않으므로 이 방식은 쓸 수 없다
+        - https://failover-dr-aks-main.example.invalid:443/readyz
+
+---
+
+# ④ Azure MySQL (Flexible Server). 사설 연결(VPN)로 3306 포트에 TCP 연결만 해 본다
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: azure-mysql
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  jobName: azure-mysql
+  interval: 30s
+  module: tcp_mysql
+  prober:
+    url: addon-blackbox-exporter-prometheus-blackbox-exporter.monitoring:9115
+  targets:
+    staticConfig:
+      labels:
+        site: azure
+        check: db
+      static:
+        # TODO: MySQL 을 만든 뒤 사설 주소(위임 서브넷 172.20.4.0/24) 또는 사설 DNS 이름으로 바꾼다
+        - failover-dr-mysql-main.example.invalid:3306

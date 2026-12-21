@@ -1,0 +1,71 @@
+# Azure(Active) 장애 감지 규칙. 전환(Failover)은 사람이 승인한다 — 이 알림은 판단을 요청하는 신호다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: azure-site
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  groups:
+  - name: dr.azure.rules
+    rules:
+    # ① 외부에서 Azure 서비스가 5분 동안 응답하지 않는다
+    - alert: AzureSiteDown
+      expr: max(probe_success{job="azure-site"}) == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: Azure 서비스가 외부에서 5분 동안 응답하지 않는다
+        description: "AzureDnsDown · AzureAksDown 과 함께 보고 DR 전환 여부를 판단한다 (Runbook)."
+
+    # ① 응답은 하지만 3초 넘게 걸린다
+    - alert: AzureSiteSlow
+      expr: max(probe_duration_seconds{job="azure-site"}) > 3
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Azure 서비스 응답이 10분 동안 3초를 넘는다
+        description: "현재 응답 시간 {{ $value | humanizeDuration }}"
+
+    # ② 모든 리졸버에서 서비스 도메인이 해석되지 않는다. 리졸버 한 곳만 실패하면 critical 로 알리지 않는다
+    - alert: AzureDnsDown
+      expr: max(probe_success{job="azure-dns"}) == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: Azure 서비스 도메인이 5분 동안 해석되지 않는다
+        description: "DNS 장애면 서비스가 살아 있어도 사용자가 접속하지 못한다. 전환 시 DNS 를 AWS 로 돌리는 경로도 함께 확인한다."
+
+    # ② 리졸버 일부에서만 해석이 실패한다
+    - alert: AzureDnsDegraded
+      expr: min(probe_success{job="azure-dns"}) == 0 and max(probe_success{job="azure-dns"}) == 1
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Azure 서비스 도메인이 일부 리졸버에서 해석되지 않는다
+        description: "리졸버별 probe_success{job=\"azure-dns\"} 를 확인한다."
+
+    # ③ AKS API 서버(컨트롤 플레인)가 5분 동안 준비 상태가 아니다
+    - alert: AzureAksDown
+      expr: max(probe_success{job="azure-aks"}) == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: AKS failover-dr-aks-main API 서버가 5분 동안 응답하지 않는다
+        description: "컨트롤 플레인 장애면 앱은 돌아도 배포 · 복구가 막힌다. AzureSiteDown 도 함께 뜨면 전환을 판단한다."
+
+    # 감시 자체가 멈췄다 (Blackbox Exporter 또는 수집 설정 문제). 이 상태에서는 Azure 장애를 감지하지 못한다
+    - alert: AzureProbeMissing
+      expr: absent(probe_success{job="azure-site"}) or absent(probe_success{job="azure-dns"}) or absent(probe_success{job="azure-aks"})
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Azure 외부 감시 결과가 10분 동안 없다
+        description: "Probe monitoring/azure-site · azure-dns · azure-aks 또는 Blackbox Exporter 를 확인한다."

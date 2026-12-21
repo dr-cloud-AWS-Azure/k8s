@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-dr-monitoring
+  namespace: argocd
+
+  annotations:
+    # Probe · PrometheusRule CRD(-2) 다음에 만든다
+    argocd.argoproj.io/sync-wave: "-1"
+
+  # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Azure 장애 감지: Probe · PrometheusRule (AWS 에서만 실행한다)
+  source:
+    repoURL: https://github.com/dr-cloud-AWS-Azure/k8s.git
+    targetRevision: main
+    path: addon/dr-monitoring
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Operator CRD 가 아직 없으면 dry-run 을 건너뛰고 재시도한다
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

@@ -1,0 +1,84 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-blackbox-exporter
+  namespace: argocd
+
+  annotations:
+    # Probe(-1)가 쓰는 Blackbox Exporter 를 먼저 만든다
+    argocd.argoproj.io/sync-wave: "-2"
+
+  # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Helm chart: 업스트림 저장소, 버전 고정. values 는 아래 valuesObject 에 둔다
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus-blackbox-exporter
+    targetRevision: 12.1.1
+    helm:
+      releaseName: addon-blackbox-exporter
+      valuesObject:
+        config:
+          modules:
+            # ① 서비스: 2xx 응답을 정상으로 본다
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                follow_redirects: true
+                preferred_ip_protocol: "ip4"
+                valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+
+            # ② Azure DNS: 서비스 도메인이 A 레코드로 해석되는지 확인한다
+            # TODO: Azure DNS 영역 · 서비스 도메인이 정해지면 query_name 을 바꾼다. 지금은 자리표시 값이다
+            dns_azure_a:
+              prober: dns
+              timeout: 5s
+              dns:
+                query_name: petclinic.azure.example.invalid
+                query_type: A
+                preferred_ip_protocol: "ip4"
+                # 응답 코드가 NOERROR 이고 A 레코드가 있어야 정상이다
+                valid_rcodes: [NOERROR]
+                validate_answer_rrs:
+                  fail_if_not_matches_regexp: [".*	IN	A	.*"]
+
+            # ③ AKS API 서버: 인증 없이 열리는 /readyz 로 컨트롤 플레인 상태를 본다
+            # TODO: API 서버 인증서는 클러스터 자체 CA 가 발급한다. AKS 생성 후 그 CA 를 Secret 으로 넣고 tls_config.ca_file 로 검증한다
+            http_aks_readyz:
+              prober: http
+              timeout: 5s
+              http:
+                preferred_ip_protocol: "ip4"
+                valid_status_codes: [200]
+
+            # ④ Azure MySQL: 3306 포트 TCP 연결로 서버가 살아 있는지 본다 (계정 없이 확인한다)
+            # MySQL 은 위임 서브넷(비공개)에 있으므로 AWS ↔ Azure 사설 연결(VPN)로만 닿는다
+            tcp_mysql:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                preferred_ip_protocol: "ip4"
+
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
