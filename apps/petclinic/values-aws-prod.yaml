@@ -1,6 +1,6 @@
 # site: aws-prod (EKS · ECR(서울), ns prod). values.yaml 위에 얹힌다
 # image.tag 는 app 저장소 bump-k8s 가 yq 로 바꾼다 (.web.image.tag · .was.image.tag). 키 이름을 바꾸면 app 워크플로도 고친다
-# Pilot Light: 평상시에는 띄우지 않고, DR 전환 때 replicas 를 늘린다
+# Pilot Light: 평상시에는 파드와 ALB 를 띄우지 않고, DR 전환 때 replicas 를 늘리고 gateway 를 켠다
 web:
   replicas: 0
   image:
@@ -14,8 +14,11 @@ was:
     tag: latest
 
 # EKS Auto Mode 의 ALB 를 Gateway API 로 만든다 (gallery-eks app-gateway.yaml 과 같은 구성)
+# 평상시에는 ALB 를 두지 않는다 (enabled: false → Gateway · HTTPRoute 가 없으니 ALB 도 없다)
+# DR 전환 때 enabled: true 로 바꿔 main 에 병합하면 Argo CD 가 Gateway 를 만들고, EKS 가 ALB 를 만든다
+# 그 다음 Azure DNS 레코드를 이 ALB 주소로 바꿔 트래픽을 넘긴다 (kubectl -n prod get gateway petclinic)
 gateway:
-  enabled: true
+  enabled: false
   createClass: true
   className: alb
   controllerName: eks.amazonaws.com/gateway-alb

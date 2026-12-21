@@ -20,7 +20,7 @@ k8s/
         ├── values.yaml               공통 기본값
         ├── values-azure-prod.yaml    ns prod-petclinic · ACR 이미지
         ├── values-azure-dev.yaml     ns dev-petclinic  · ACR 이미지
-        ├── values-aws-prod.yaml      ns prod           · ECR 이미지 · ALB Gateway · 평상시 replicas 0 (Pilot Light)
+        ├── values-aws-prod.yaml      ns prod           · ECR 이미지 · 평상시 replicas 0 · ALB 없음 (Pilot Light)
         └── templates/
 ```
 
