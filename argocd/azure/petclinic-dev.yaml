@@ -35,9 +35,9 @@ spec:
     syncOptions:
       # 차트는 namespace 를 만들지 않으므로 Argo CD 가 만든다
       - CreateNamespace=true
-    # External Secrets CRD · Secret 이 준비되기 전에 실패하면 다시 시도한다
+    # External Secrets CRD · webhook 이 준비되기 전에는 ExternalSecret 생성이 실패한다. 성공할 때까지 다시 시도한다 (-1 = 무제한)
     retry:
-      limit: 10
+      limit: -1
       backoff:
         duration: 10s
         factor: 2
