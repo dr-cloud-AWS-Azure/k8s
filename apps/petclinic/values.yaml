@@ -66,6 +66,19 @@ was:
     enabled: true
     minAvailable: 1
 
+# DB 접속 정보 Secret (ExternalSecret). 사이트 파일에서 켠다
+# 저장소 값은 JSON {host, port, database, username, password} 이고, SPRING_DATASOURCE_URL · USERNAME · PASSWORD 로 바꿔 담는다
+externalSecret:
+  enabled: false
+  # ClusterSecretStore 이름 (addon/external-secrets/<site>): azurekv · aws
+  storeName: ""
+  # Key Vault 비밀 이름 또는 Secrets Manager 비밀 이름
+  remoteKey: ""
+  # 만들어질 Secret 이름. DB 를 쓰는 앱의 secretName 에 같은 값을 넣는다
+  targetName: petclinic-db
+  # 저장소 값을 다시 읽는 주기 (비밀번호를 바꾸면 이 주기 안에 반영된다)
+  refreshInterval: 1h
+
 # 파드 공통 보안 설정 (gallery-eks 와 같은 값)
 podSecurityContext:
   fsGroup: 10001
