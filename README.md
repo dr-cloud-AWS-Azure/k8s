@@ -14,6 +14,7 @@ k8s/
 │   ├── azure/                        AKS 의 root 가 보는 경로 (petclinic-prod · petclinic-dev)
 │   └── aws/                          EKS 의 root 가 보는 경로 (petclinic-prod)
 ├── addon/                            클러스터 add-on (External Secrets, Prometheus · Grafana 등)
+│   └── external-secrets/{azure,aws}/  ClusterSecretStore (azurekv: Key Vault · aws: Secrets Manager). 본체는 Helm 차트를 Application 이 직접 설치
 └── apps/
     └── petclinic/                    Helm 차트 (web · was: Deployment · Service · ConfigMap · PDB, Gateway API)
         ├── Chart.yaml

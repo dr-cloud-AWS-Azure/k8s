@@ -9,6 +9,14 @@ was:
   image:
     repository: failoverdracr.azurecr.io/failover-dr-petclinic-was
     tag: latest
+  # DB 는 was 만 쓴다. 아래 externalSecret 이 만드는 Secret
+  secretName: petclinic-db
+
+# DB 접속 정보: Key Vault failover-dr-kv-main → Secret petclinic-db
+externalSecret:
+  enabled: true
+  storeName: azurekv
+  remoteKey: petclinic-db-dev
 
 # AKS 외부 노출 방식(Application Gateway for Containers · App Routing)을 정한 뒤 켠다
 gateway:

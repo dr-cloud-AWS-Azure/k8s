@@ -35,3 +35,10 @@ spec:
     syncOptions:
       # 차트는 namespace 를 만들지 않으므로 Argo CD 가 만든다
       - CreateNamespace=true
+    # External Secrets CRD · Secret 이 준비되기 전에 실패하면 다시 시도한다
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
