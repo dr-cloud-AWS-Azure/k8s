@@ -29,3 +29,6 @@ gateway:
   controllerName: eks.amazonaws.com/gateway-alb
   awsLoadBalancer:
     scheme: internet-facing
+  # 대상 그룹 헬스체크를 readiness 경로(/actuator/health/readiness)로 바꾼다. 기본 "/" 는 was 에서 401 이라 대상이 unhealthy 가 된다
+  awsTargetGroup:
+    apiVersion: gateway.k8s.aws/v1beta1
