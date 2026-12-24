@@ -36,6 +36,9 @@ spec:
       - CreateNamespace=true
     # External Secrets CRD · webhook 이 준비되기 전에는 ExternalSecret 생성이 실패한다. 성공할 때까지 다시 시도한다 (-1 = 무제한)
     retry:
+      # 재시도할 때 처음 실패한 리비전이 아니라 Git 의 최신 리비전으로 다시 동기화한다
+      # limit -1(무제한)과 함께 쓰면 옛 리비전(예: 정책에 막힌 :latest)에 계속 묶이지 않고 새 커밋을 잡는다
+      refresh: true
       limit: -1
       backoff:
         duration: 10s
