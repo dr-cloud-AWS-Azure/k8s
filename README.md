@@ -12,9 +12,10 @@ k8s/
 │       └── k8s.check.yml             helm lint · template + kubeconform
 ├── argocd/                           Application 정의 (root Application 이 동기화)
 │   ├── azure/                        AKS 의 root 가 보는 경로 (petclinic-prod · petclinic-dev)
-│   └── aws/                          EKS 의 root 가 보는 경로 (petclinic-prod)
+│   └── aws/                          EKS 의 root 가 보는 경로 (petclinic-prod · addon-storageclass-aws)
 ├── addon/                            클러스터 add-on (External Secrets, Prometheus · Grafana 등)
-│   └── external-secrets/{azure,aws}/  ClusterSecretStore (azurekv: Key Vault · aws: Secrets Manager). 본체는 Helm 차트를 Application 이 직접 설치
+│   ├── external-secrets/{azure,aws}/  ClusterSecretStore (azurekv: Key Vault · aws: Secrets Manager). 본체는 Helm 차트를 Application 이 직접 설치
+│   └── storageclass-aws/             EKS 기본 StorageClass ebs (gp3 · 암호화). AKS 는 기본 managed-csi 를 쓴다
 └── apps/
     └── petclinic/                    Helm 차트 (web · was: Deployment · Service · ConfigMap · PDB, Gateway API)
         ├── Chart.yaml
