@@ -24,6 +24,9 @@ spec:
       # 릴리스 이름이 리소스 이름의 접두어가 된다 (Service monitoring-kube-prometheus-prometheus)
       releaseName: monitoring
       valuesObject:
+        # kubelet 수집용 Service 는 monitoring 에 있다 (아래 prometheusOperator.kubeletService)
+        kubelet:
+          namespace: monitoring
         kubeControllerManager:
           enabled: false
         kubeScheduler:
@@ -33,9 +36,10 @@ spec:
         # kube-proxy 는 노드의 127.0.0.1 에서만 메트릭을 제공한다
         kubeProxy:
           enabled: false
-        # AKS 는 CoreDNS(kube-system/kube-dns)가 Pod 에서 메트릭을 제공하므로 수집한다
+        # AKS Automatic 은 관리형 네임스페이스(kube-system)에 리소스를 만들지 못하게 막는다
+        # (ValidatingAdmissionPolicy aks-managed-protect-system-namespaces). 차트가 kube-system 에 만드는 CoreDNS 수집용 Service 가 거부된다
         coreDns:
-          enabled: true
+          enabled: false
 
         prometheus:
           prometheusSpec:
@@ -179,6 +183,9 @@ spec:
                 datasource: Prometheus
 
         prometheusOperator:
+          # Operator 가 kubelet 수집용 Service · Endpoints 를 만든다. 기본 위치 kube-system 은 AKS Automatic 이 막으므로 monitoring 에 만든다
+          kubeletService:
+            namespace: monitoring
           resources:
             requests:
               cpu: 50m
@@ -195,6 +202,9 @@ spec:
               memory: 128Mi
 
         prometheus-node-exporter:
+          # 차트 기본값(effect NoSchedule, operator Exists, key 없음)은 AKS Automatic 이 거부한다
+          # (ValidatingAdmissionPolicy aks-managed-critical-addons-only: key 없는 Exists 금지). 테인트 없는 사용자 노드에서만 실행한다
+          tolerations: []
           resources:
             requests:
               cpu: 10m
