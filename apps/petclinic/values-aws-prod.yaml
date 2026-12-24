@@ -5,12 +5,12 @@ web:
   replicas: 0
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/failover-dr-petclinic-web
-    tag: b378df8
+    tag: 6d718c5
 was:
   replicas: 0
   image:
     repository: 369992801287.dkr.ecr.ap-northeast-2.amazonaws.com/failover-dr-petclinic-was
-    tag: b378df8
+    tag: 6d718c5
   # DB 는 was 만 쓴다. 아래 externalSecret 이 만드는 Secret
   secretName: petclinic-db
 # DB 접속 정보: Secrets Manager(서울) → Secret petclinic-db

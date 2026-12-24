@@ -3,11 +3,11 @@
 web:
   image:
     repository: failoverdracr.azurecr.io/failover-dr-petclinic-web
-    tag: b378df8
+    tag: 6d718c5
 was:
   image:
     repository: failoverdracr.azurecr.io/failover-dr-petclinic-was
-    tag: b378df8
+    tag: 6d718c5
   # DB 는 was 만 쓴다. 아래 externalSecret 이 만드는 Secret
   secretName: petclinic-db
 # DB 접속 정보: Key Vault failover-dr-kv-main → Secret petclinic-db
