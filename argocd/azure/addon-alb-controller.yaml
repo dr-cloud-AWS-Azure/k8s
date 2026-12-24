@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-alb-controller
+  namespace: argocd
+
+  annotations:
+    # root 가 자식 Application 을 wave 순서로 만든다. Gateway API CRD 를 쓰는 petclinic(0)보다 먼저 만든다
+    argocd.argoproj.io/sync-wave: "-5"
+
+  # Application 을 삭제하면 Argo CD 가 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Application Gateway for Containers 의 ALB Controller (AKS 전용)
+  # Gateway · HTTPRoute 를 읽어 Terraform 이 만든 AGC(BYO)에 설정을 넣는다
+  # Gateway API CRD 와 ALB CRD 는 컨트롤러가 설치한다 (installGatewayApiCRDs). EKS 는 Auto Mode 가 CRD 를 관리하므로 두지 않는다
+  source:
+    # Argo CD 3.x 의 OCI 차트 소스. 차트가 저장소 최상위에 있으므로 path 는 .
+    repoURL: oci://mcr.microsoft.com/application-lb/charts/alb-controller
+    targetRevision: 1.13.2
+    path: .
+    helm:
+      valuesObject:
+        albController:
+          # 이름은 infra 의 federated credential(subject system:serviceaccount:azure-alb-system:alb-controller-sa)과 맞춘다
+          namespace: azure-alb-system
+          installGatewayApiCRDs: true
+          podIdentity:
+            # infra 가 만든 관리 ID failover-dr-id-alb-controller 의 client ID (AGC Configuration Manager 권한)
+            clientID: 8f644c8d-4a63-48ed-84fd-64715a91b0fb
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: azure-alb-system
+
+  syncPolicy:
+    automated:
+      # Git 에서 삭제한 리소스는 클러스터에서도 삭제한다
+      prune: true
+      # 클러스터에서 직접 변경한 내용은 Git 상태로 되돌린다
+      selfHeal: true
+    syncOptions:
+      # 차트는 namespace 를 만들지 않으므로 Argo CD 가 만든다
+      - CreateNamespace=true
+      - ServerSideApply=true

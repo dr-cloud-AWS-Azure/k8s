@@ -92,6 +92,10 @@ gateway:
   controllerName: ""
   # EKS ALB 전용: LoadBalancerConfiguration (scheme 등). 비우면 만들지 않는다
   awsLoadBalancer: {}
+  # Gateway 에 붙일 주석 (AKS: alb.networking.azure.io/alb-id 로 사용할 Application Gateway for Containers 를 고른다)
+  annotations: {}
+  # Gateway 가 쓸 기존 주소 (AKS: type alb.networking.azure.io/alb-frontend, value Frontend 이름). 비우면 컨트롤러가 정한다
+  addresses: []
   routes:
     - path: /api
       service: was
