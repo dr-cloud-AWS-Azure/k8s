@@ -168,6 +168,19 @@ spec:
             limits:
               memory: 512Mi
 
+          # 접속: AWS 점프 서버(SSM 포트 포워딩)에서 VPN 을 거쳐 들어온다. 인터넷에는 열지 않는다
+          # Azure 내부 로드밸런서. IP 를 고정해 점프 서버 보안 그룹과 접속 명령이 바뀌지 않게 한다
+          # 서비스 도메인 · 인증서가 생기면 AGC 로 HTTPS 를 연다
+          service:
+            type: LoadBalancer
+            annotations:
+              service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+              service.beta.kubernetes.io/azure-load-balancer-internal-subnet: failover-dr-snet-aks-user
+              service.beta.kubernetes.io/azure-load-balancer-ipv4: 172.20.2.200
+            # AWS VPC 에서만 받는다
+            loadBalancerSourceRanges:
+              - 192.168.0.0/16
+
           # Grafana 는 디스크 없이 실행된다. 대시보드는 기동할 때 grafana.com 에서 다운로드해 프로비저닝한다
           dashboardProviders:
             dashboardproviders.yaml:

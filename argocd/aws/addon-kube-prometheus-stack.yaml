@@ -160,6 +160,13 @@ spec:
             limits:
               memory: 512Mi
 
+          # 접속: 점프 서버(SSM 포트 포워딩)가 노드 IP:30300 으로 들어온다. 인터넷에는 열지 않는다
+          # 로드밸런서 비용을 피해 NodePort 를 쓴다. 노드 IP 는 Auto Mode 가 노드를 바꾸면 달라지므로 접속할 때 찾는다
+          # 클러스터 보안 그룹이 점프 서버 보안 그룹에서 오는 30300 만 받는다 (infra)
+          service:
+            type: NodePort
+            nodePort: 30300
+
           # Grafana 는 디스크 없이 실행된다. 대시보드는 기동할 때 grafana.com 에서 다운로드해 프로비저닝한다
           dashboardProviders:
             dashboardproviders.yaml:
