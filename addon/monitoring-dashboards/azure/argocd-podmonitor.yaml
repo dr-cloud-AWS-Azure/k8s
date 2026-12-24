@@ -1,0 +1,20 @@
+# Argo CD 앱 상태(argocd_app_info: Sync · Health) 수집. 대시보드의 GitOps 영역이 쓴다
+# Argo CD 는 infra(bootstrap-argocd) 가 설치하며 메트릭 Service 를 만들지 않으므로, Pod 의 metrics 포트(8082)를 직접 수집한다
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: argocd-application-controller
+  namespace: monitoring
+  annotations:
+    # CRD 가 아직 없으면 dry-run 을 건너뛰고 재시도한다
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  namespaceSelector:
+    matchNames:
+      - argocd
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-application-controller
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
