@@ -48,7 +48,9 @@ spec:
                 validate_answer_rrs:
                   fail_if_not_matches_regexp: [".*	IN	A	.*"]
 
-            # ③ AKS API 서버: 인증 없이 열리는 /readyz 로 컨트롤 플레인 상태를 본다
+            # ③ AKS API 서버: /readyz 로 컨트롤 플레인이 응답하는지 본다
+            # AKS 는 익명 요청을 받지 않아 인증 없이 부르면 401 이 온다. 401 도 API 서버가 TLS 로 응답했다는 뜻이라 살아 있는 것으로 본다
+            # (토큰을 쓰려면 AKS 의 ServiceAccount 토큰을 AWS 로 옮겨 관리해야 해서 쓰지 않는다. 연결 실패 · 시간 초과 · 5xx 는 장애로 본다)
             # AKS 는 비공개 클러스터라 사설 IP(VPN 경유)로 접속한다. 인증서는 클러스터 자체 CA 로 검증하고,
             # 인증서에 적힌 이름(사설 FQDN)을 server_name 으로 맞춘다
             http_aks_readyz:
@@ -56,7 +58,7 @@ spec:
               timeout: 5s
               http:
                 preferred_ip_protocol: "ip4"
-                valid_status_codes: [200]
+                valid_status_codes: [200, 401]
                 tls_config:
                   ca_file: /etc/aks-ca/ca.crt
                   server_name: dns-2986438570-s2xvyvub.private.koreacentral.azmk8s.io

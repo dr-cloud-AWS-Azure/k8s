@@ -50,7 +50,7 @@ spec:
         summary: Azure 서비스 도메인이 일부 리졸버에서 해석되지 않는다
         description: "리졸버별 probe_success{job=\"azure-dns\"} 를 확인한다."
 
-    # ③ AKS API 서버(컨트롤 플레인)가 5분 동안 준비 상태가 아니다
+    # ③ AKS API 서버(컨트롤 플레인)가 5분 동안 응답하지 않는다 (연결 실패 · 시간 초과 · 5xx. 401 은 정상으로 본다)
     - alert: AzureAksDown
       expr: max(probe_success{job="azure-aks"}) == 0
       for: 5m
