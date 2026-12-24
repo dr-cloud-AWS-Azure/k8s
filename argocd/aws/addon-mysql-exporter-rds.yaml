@@ -24,8 +24,8 @@ spec:
       releaseName: addon-mysql-exporter-rds
       valuesObject:
         mysql:
-          # TODO: RDS 를 만든 뒤 엔드포인트로 바꾼다. 지금은 자리표시 값이다
-          host: failover-dr-rds-main.example.invalid
+          # RDS failover-dr-rds-main (복제 대상, read_only = 1)
+          host: failover-dr-rds-main.cjoqaqk2yloa.ap-northeast-2.rds.amazonaws.com
           port: 3306
           # 조회 전용 계정 (PROCESS, REPLICATION CLIENT, SELECT 권한만 준다)
           user: exporter
