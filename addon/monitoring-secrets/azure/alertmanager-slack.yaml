@@ -1,0 +1,27 @@
+# Alertmanager Slack 웹훅 주소. External Secrets 가 Key Vault(failover-dr-kv-main) 의 JSON 값을 읽어 Secret alertmanager-slack 을 만든다
+# Key Vault 비밀 slack-webhook 값: {"url": "https://hooks.slack.com/services/..."}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: alertmanager-slack
+  namespace: monitoring
+  annotations:
+    # External Secrets CRD 가 아직 없을 때도 나머지 리소스 동기화를 막지 않는다
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: azurekv
+
+  target:
+    # kube-prometheus-stack 의 alertmanager.alertmanagerSpec.secrets 와 같은 이름. 키는 api_url_file 경로의 파일 이름이다
+    name: alertmanager-slack
+    template:
+      engineVersion: v2
+      data:
+        webhook-url: "{{ .url }}"
+
+  dataFrom:
+    - extract:
+        key: slack-webhook

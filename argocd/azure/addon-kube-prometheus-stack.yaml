@@ -5,7 +5,7 @@ metadata:
   namespace: argocd
 
   annotations:
-    # Secret grafana-admin(-3) 다음에 만든다. Prometheus Operator CRD 를 만든다
+    # Secret grafana-admin · alertmanager-slack(-3) 다음에 만든다. Prometheus Operator CRD 를 만든다
     argocd.argoproj.io/sync-wave: "-2"
 
   # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
@@ -76,8 +76,68 @@ spec:
 
         alertmanager:
           enabled: true
+
+          # 경고를 Slack 으로 보낸다. 웹훅 주소는 Git 에 두지 않는다
+          # Secret alertmanager-slack(키 webhook-url)은 External Secrets 가 만든다 (addon/monitoring-secrets)
+          # 이 설정은 차트 기본 설정을 통째로 대신한다
+          config:
+            global:
+              resolve_timeout: 5m
+
+            route:
+              receiver: slack
+              # 같은 경고 · 같은 사이트 · 같은 감시 대상끼리 한 메시지로 묶는다
+              group_by: ["alertname", "site", "job"]
+              group_wait: 30s
+              group_interval: 5m
+              repeat_interval: 4h
+              routes:
+                # Watchdog 은 경고 경로가 살아 있는지 보는 항상 켜진 경고다. InfoInhibitor 는 info 경고를 누르는 용도다
+                - receiver: "null"
+                  matchers:
+                    - alertname =~ "Watchdog|InfoInhibitor"
+                # info 는 Slack 에 보내지 않는다 (Grafana · Alertmanager 화면에서만 본다)
+                - receiver: "null"
+                  matchers:
+                    - severity = "info"
+                # critical 은 해결될 때까지 1시간마다 다시 알린다
+                - receiver: slack
+                  matchers:
+                    - severity = "critical"
+                  repeat_interval: 1h
+
+            # 같은 대상에 critical 이 떠 있으면 warning 은 보내지 않는다 (예: AzureSiteDown 중 AzureSiteSlow)
+            inhibit_rules:
+              - source_matchers:
+                  - severity = "critical"
+                target_matchers:
+                  - severity =~ "warning|info"
+                equal: ["site", "job"]
+              - source_matchers:
+                  - alertname = "InfoInhibitor"
+                target_matchers:
+                  - severity = "info"
+                equal: ["namespace"]
+
+            receivers:
+              - name: "null"
+              - name: slack
+                slack_configs:
+                  # 채널은 웹훅을 만들 때 고른 채널로 정해진다
+                  - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+                    send_resolved: true
+                    title: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.site }})'
+                    text: |-
+                      {{ range .Alerts }}*{{ .Labels.severity }}* {{ .Annotations.summary }}
+                      {{ if .Annotations.description }}{{ .Annotations.description }}
+                      {{ end }}{{ end }}
+
           alertmanagerSpec:
             retention: 24h
+            # Secret 을 /etc/alertmanager/secrets/alertmanager-slack/ 에 마운트한다
+            # Secret 이 아직 없으면 Alertmanager Pod 가 뜨지 않는다 (웹훅 주소를 등록하면 뜬다)
+            secrets:
+              - alertmanager-slack
             resources:
               requests:
                 cpu: 10m
