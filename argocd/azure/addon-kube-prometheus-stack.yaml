@@ -27,6 +27,10 @@ spec:
         # kubelet 수집용 Service 는 monitoring 에 있다 (아래 prometheusOperator.kubeletService)
         kubelet:
           namespace: monitoring
+        # node-exporter 는 노드의 /proc · /sys · / 를 hostPath 로 마운트해야 한다
+        # AKS Automatic 은 hostPath 를 거부한다 (ValidatingAdmissionPolicy aks-managed-baseline-hostpath-volumes). 노드 지표는 수집하지 않는다
+        nodeExporter:
+          enabled: false
         kubeControllerManager:
           enabled: false
         kubeScheduler:
@@ -201,16 +205,6 @@ spec:
             limits:
               memory: 128Mi
 
-        prometheus-node-exporter:
-          # 차트 기본값(effect NoSchedule, operator Exists, key 없음)은 AKS Automatic 이 거부한다
-          # (ValidatingAdmissionPolicy aks-managed-critical-addons-only: key 없는 Exists 금지). 테인트 없는 사용자 노드에서만 실행한다
-          tolerations: []
-          resources:
-            requests:
-              cpu: 10m
-              memory: 32Mi
-            limits:
-              memory: 64Mi
 
   destination:
     server: https://kubernetes.default.svc
