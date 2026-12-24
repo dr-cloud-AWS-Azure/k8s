@@ -1,0 +1,31 @@
+{{- /* EKS ALB 대상 그룹 설정 (헬스체크 경로 · 대상 종류). Gateway 를 켰을 때 앱(Service)마다 하나씩 만든다 */ -}}
+{{- with .Values.gateway }}
+{{- if and .enabled .awsTargetGroup }}
+{{- range $name := list "web" "was" }}
+{{- $app := index $.Values $name }}
+{{- if $app.enabled }}
+---
+apiVersion: {{ $.Values.gateway.awsTargetGroup.apiVersion }}
+kind: TargetGroupConfiguration
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "petclinic.labels" $ | nindent 4 }}
+spec:
+  # 이 Service 로 가는 대상 그룹에 적용한다 (kind 생략 시 Service)
+  targetReference:
+    name: {{ $name }}
+  defaultConfiguration:
+    # Service 가 ClusterIP 라 노드 포트(instance)가 없다. 파드 IP 를 직접 대상으로 등록한다
+    targetType: ip
+    healthCheckConfig:
+      # ALB 기본 헬스체크 경로는 "/" 인데 was 의 "/" 는 200 이 아니다(401). readiness probe 와 같은 경로를 쓴다
+      healthCheckPath: {{ $app.probes.readiness | default "/" }}
+      healthCheckProtocol: HTTP
+      healthCheckPort: {{ $app.containerPort | quote }}
+      matcher:
+        httpCode: "200"
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
