@@ -15,6 +15,17 @@ externalSecret:
   enabled: true
   storeName: azurekv
   remoteKey: petclinic-db-prod
-# AKS 외부 노출 방식(Application Gateway for Containers · App Routing)을 정한 뒤 켠다
+# AKS 외부 노출: Application Gateway for Containers (BYO). AWS 와 같은 Gateway API 구성이다
+#   AGC 본체 · Frontend · 서브넷 연결은 infra Terraform 이 만들고, ALB Controller 는 Argo CD add-on(argocd/azure/addon-alb-controller.yaml)이 설치한다
+#   GatewayClass azure-alb-external 은 ALB Controller 가 만들므로 이 차트는 만들지 않는다 (createClass: false)
+#   Frontend 는 Kubernetes 밖에서 관리하므로 Gateway 를 지워도 FQDN 이 바뀌지 않는다 → Azure DNS 레코드가 이 FQDN 을 가리킨다
+# infra 가 AGC 를 만든 뒤 alb-id · Frontend 이름을 채우고 enabled: true 로 바꾼다
 gateway:
   enabled: false
+  createClass: false
+  className: azure-alb-external
+  annotations:
+    alb.networking.azure.io/alb-id: ""   # infra output (AGC 리소스 ID)
+  addresses:
+    - type: alb.networking.azure.io/alb-frontend
+      value: ""                          # infra output (Frontend 이름)

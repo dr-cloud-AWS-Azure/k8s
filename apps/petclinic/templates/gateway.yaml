@@ -27,8 +27,17 @@ metadata:
   name: petclinic
   labels:
     {{- include "petclinic.labels" $ | nindent 4 }}
+  {{- with .annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   gatewayClassName: {{ required "gateway.className 이 필요합니다" .className }}
+  {{- with .addresses }}
+  # 미리 만들어 둔 LB 주소에 붙인다 (AKS: Terraform 이 만든 Application Gateway for Containers 의 Frontend)
+  addresses:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- if .awsLoadBalancer }}
   infrastructure:
     parametersRef:
