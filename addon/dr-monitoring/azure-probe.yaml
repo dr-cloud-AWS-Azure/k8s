@@ -77,9 +77,10 @@ spec:
         check: aks
         cluster: failover-dr-aks-main
       static:
-        # TODO: AKS 를 만든 뒤 API 서버 FQDN 으로 바꾼다 (az aks show -n failover-dr-aks-main -g failover-dr-rg-main --query fqdn)
-        # 비공개(private) 클러스터면 AWS 에서 닿지 않으므로 이 방식은 쓸 수 없다
-        - https://failover-dr-aks-main.example.invalid:443/readyz
+        # 비공개 클러스터 API 서버의 사설 IP (failover-dr-snet-aks-apiserver 172.20.3.0/28). VPN 으로 접속한다
+        # 사설 FQDN 은 Azure 사설 DNS 에서만 풀리므로 IP 로 접속하고, 인증서 이름은 Blackbox 모듈의 server_name 으로 맞춘다
+        # 확인: az network private-dns record-set a list -g failover-dr-rg-main -z private.koreacentral.azmk8s.io
+        - https://172.20.3.4:443/readyz
 
 ---
 
@@ -103,5 +104,5 @@ spec:
         site: azure
         check: db
       static:
-        # TODO: MySQL 을 만든 뒤 사설 주소(위임 서브넷 172.20.4.0/24) 또는 사설 DNS 이름으로 바꾼다
-        - failover-dr-mysql-main.example.invalid:3306
+        # AWS VPC 에서는 infra core/vpn 의 Route 53 사설 영역이 이 이름을 MySQL 사설 IP(172.20.4.4)로 푼다
+        - failover-dr-mysql-main.mysql.database.azure.com:3306

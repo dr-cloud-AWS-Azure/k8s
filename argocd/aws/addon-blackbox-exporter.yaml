@@ -49,13 +49,17 @@ spec:
                   fail_if_not_matches_regexp: [".*	IN	A	.*"]
 
             # ③ AKS API 서버: 인증 없이 열리는 /readyz 로 컨트롤 플레인 상태를 본다
-            # TODO: API 서버 인증서는 클러스터 자체 CA 가 발급한다. AKS 생성 후 그 CA 를 Secret 으로 넣고 tls_config.ca_file 로 검증한다
+            # AKS 는 비공개 클러스터라 사설 IP(VPN 경유)로 접속한다. 인증서는 클러스터 자체 CA 로 검증하고,
+            # 인증서에 적힌 이름(사설 FQDN)을 server_name 으로 맞춘다
             http_aks_readyz:
               prober: http
               timeout: 5s
               http:
                 preferred_ip_protocol: "ip4"
                 valid_status_codes: [200]
+                tls_config:
+                  ca_file: /etc/aks-ca/ca.crt
+                  server_name: dns-2986438570-s2xvyvub.private.koreacentral.azmk8s.io
 
             # ④ Azure MySQL: 3306 포트 TCP 연결로 서버가 살아 있는지 본다 (계정 없이 확인한다)
             # MySQL 은 위임 서브넷(비공개)에 있으므로 AWS ↔ Azure 사설 연결(VPN)로만 닿는다
@@ -64,6 +68,51 @@ spec:
               timeout: 5s
               tcp:
                 preferred_ip_protocol: "ip4"
+
+        # AKS 클러스터 CA(공개 인증서)를 ConfigMap 으로 만들어 마운트한다. 비밀값이 아니다
+        # AKS 를 다시 만들면 CA 가 바뀐다: az aks get-credentials 결과의 certificate-authority-data 로 바꾼다
+        extraManifests:
+          - apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: aks-ca
+            data:
+              ca.crt: |
+                -----BEGIN CERTIFICATE-----
+                MIIE6TCCAtGgAwIBAgIRAKMYQRjLJDYJtKOmnaRUUOgwDQYJKoZIhvcNAQELBQAw
+                DTELMAkGA1UEAxMCY2EwIBcNMjYxMjIwMTEyMDM5WhgPMjA1NjEyMjAxMTMwMzla
+                MA0xCzAJBgNVBAMTAmNhMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA
+                7T9HWEZ6en5K8nVYiqE/yLk8DvC1vP6mb/6tBppNykoQJw5ooRV4obDlN6SRlch/
+                ZY6jUzPJwa/bi6fCO8uMR1AxYldeuyMaA9YTSU0iBbMC56l27Ee48FEMbNrctPa6
+                zl+m8DWK42XRWnQn6kgGmjqdF49FrPTgqUWSHZbaUGieOUQoI0CyYhF3IKx+8SXY
+                OAd4mmTJ2XjwP4JiJ8c02j6ZtkOpUUQlggMFlZCdPXenvo4mAASjSlqKoHxZ6afW
+                P/URm/7SXYm0Ppj/hwbzunmPgRq8Jx8rNeKDYnA82YxIy+iDg6rH/e33YQXv2S/L
+                hUObGyVA6Ti90MQ/bhcoFoxVLDEaUamQHCLfkUhrfQwvhAIMFXv0tY7CqO9FlYC3
+                XZG60fu05OOs4NaItbOL/0YZm+5Llb3T7cKVEpK51p5U291SUYQi6n2tXfmypTNp
+                QXEEWw4DN04lqOtSjdpgOumHdfclDWXPpJZS89bvkS7NmzeMVJqLk285nt+qANOo
+                2F8tAPfkjaGe7sS6GYZlU/ILx7qwI/voQVxd9FnACk+nZ1p3uiuEwORNOlFpoNMj
+                CGuUfqOPgqdzFHzXCKhAzOth4czu6yzk33LAEGCY9q/+M4qMb07JqMgz7IaXqV1T
+                jdG0uVJGogswLatcVgGNRlT2alFgjqiGrCEX5rGXIxcCAwEAAaNCMEAwDgYDVR0P
+                AQH/BAQDAgKkMA8GA1UdEwEB/wQFMAMBAf8wHQYDVR0OBBYEFJ1k4lRsKZrqS1Pv
+                sCDtqyGOT6vYMA0GCSqGSIb3DQEBCwUAA4ICAQBo1LqVipfZxS7zJVVTD7znWo1s
+                A2LSD26KNmm75VwYyQP8Asl/cDCtySO5uNuLFT1gcQjPs4FWpi0kdeAmS72A2YgB
+                GTAkIThbOgpfwzzRX2Js5i3c977LYs8qwCJUhp5rLn4OqW98DpGYd4t6Z38o/o/X
+                /4I+8qSf5MZD0aTtXOTh+WxUcKou3+bkMJdnPjC1bo0IdF94i+8JW+RC6+rDblj+
+                CdLBqlLJ3m4QJVaADjb5nsZJLfMwTfxcAQth8OwQCjyFFRQQnshIhAcaD0+QeQZy
+                nq2wbWlO1wJ0so2TcttsukK5okg1F3dQt5SzinXUPUyhKFmc+C8TYn/5//1RMMev
+                Z0tTmT3kF/MjXcQ0Pu1kCpnxWSE3QyWfssvuO3NodwX46VgkuHWGPSh/f7APTrHC
+                xHPI79x2cPe1IiTchUl+8hDXxmhjhS4FJdXYRVi+HKxjTXbNZ1g4MS7lLhGQ9U4I
+                rTvmZayuCR0SspDeQAd/W7C0bncucEq5JJeD+cIhCFwUnNCVNnYOYrn/ltjnz4NH
+                S7A+lJ6aqg6QgefVwwlPgZbtaX1BBuIQh2u5fuGnLaiULYsOsCgrIK70CrZbHHgS
+                Yyggd0sAQV/RVwjuPlk5n3RY/QAtXzUTmFT/5RcQVmolRiJ7vxwt1wL7lKKveic5
+                5FHOG+jW/WLGI6v3/Q==
+                -----END CERTIFICATE-----
+        extraConfigmapMounts:
+          - name: aks-ca
+            configMap: aks-ca
+            mountPath: /etc/aks-ca
+            readOnly: true
+            defaultMode: 420
 
         resources:
           requests:
