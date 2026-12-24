@@ -1,0 +1,45 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-monitoring-dashboards
+  namespace: argocd
+
+  annotations:
+    # PodMonitor CRD(-2, kube-prometheus-stack) 다음에 만든다
+    argocd.argoproj.io/sync-wave: "-1"
+
+  # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Grafana 대시보드(ConfigMap) 와 Argo CD 메트릭 수집(PodMonitor)
+  source:
+    repoURL: https://github.com/dr-cloud-AWS-Azure/k8s.git
+    targetRevision: main
+    path: addon/monitoring-dashboards/aws
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Operator CRD 가 아직 없으면 dry-run 을 건너뛰고 재시도한다
+      - SkipDryRunOnMissingResource=true
+    # PodMonitor CRD 는 kube-prometheus-stack 이 만든다. CRD 가 생길 때까지 계속 다시 시도한다 (-1 = 무제한)
+    retry:
+      # 재시도할 때 처음 실패한 리비전이 아니라 Git 의 최신 리비전으로 다시 동기화한다
+      # limit -1(무제한)과 함께 쓰면 옛 리비전(예: 정책에 막힌 :latest)에 계속 묶이지 않고 새 커밋을 잡는다
+      refresh: true
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

@@ -12,7 +12,7 @@ data:
   dr-drill.json: |
     {
       "uid": "failover-dr-drill",
-      "title": "DR 전환 훈련 (RTO · RPO)",
+      "title": "DR 관측 (전환 훈련 · RTO · RPO)",
       "tags": [
         "dr"
       ],
