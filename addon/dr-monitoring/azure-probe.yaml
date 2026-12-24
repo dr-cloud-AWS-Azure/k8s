@@ -24,8 +24,9 @@ spec:
         site: azure
         check: service
       static:
-        # TODO: AKS 외부 노출(Gateway) 주소가 정해지면 바꾼다. 지금은 자리표시 값이다
-        - https://petclinic.azure.example.invalid/
+        # AKS 앞단 Application Gateway for Containers 의 Frontend(failover-dr-agc-fe-prod) 주소
+        # TODO: 서비스 도메인 · 인증서가 정해지면 https://<도메인>/ 으로 바꾼다
+        - http://a4gfb9hrd5btdaes.fz07.alb.azure.com/
 
 ---
 

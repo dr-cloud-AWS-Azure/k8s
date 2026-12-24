@@ -35,12 +35,13 @@ spec:
                 valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
 
             # ② Azure DNS: 서비스 도메인이 A 레코드로 해석되는지 확인한다
-            # TODO: Azure DNS 영역 · 서비스 도메인이 정해지면 query_name 을 바꾼다. 지금은 자리표시 값이다
+            # 서비스 도메인이 아직 없어 AGC Frontend 이름(Azure 관리 DNS)이 해석되는지 본다
+            # TODO: Azure DNS 영역 · 서비스 도메인이 정해지면 query_name 을 서비스 도메인으로 바꾼다
             dns_azure_a:
               prober: dns
               timeout: 5s
               dns:
-                query_name: petclinic.azure.example.invalid
+                query_name: a4gfb9hrd5btdaes.fz07.alb.azure.com
                 query_type: A
                 preferred_ip_protocol: "ip4"
                 # 응답 코드가 NOERROR 이고 A 레코드가 있어야 정상이다
