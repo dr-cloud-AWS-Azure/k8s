@@ -1,5 +1,3 @@
-# infra 가 관리 ID failover-dr-id-alb-controller 를 만든 뒤 client-id 를 채우고 파일 이름에서 .disabled 를 뺀다
-# (root 는 *.disabled.yaml 을 동기화하지 않는다)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -33,7 +31,7 @@ spec:
           installGatewayApiCRDs: true
           podIdentity:
             # infra 가 만든 관리 ID failover-dr-id-alb-controller 의 client ID (AGC Configuration Manager 권한)
-            clientID: ""
+            clientID: 8f644c8d-4a63-48ed-84fd-64715a91b0fb
 
   destination:
     server: https://kubernetes.default.svc
