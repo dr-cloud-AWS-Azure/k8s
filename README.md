@@ -16,6 +16,8 @@ k8s/
 ├── addon/                            클러스터 add-on (External Secrets, Prometheus · Grafana 등)
 │   ├── external-secrets/{azure,aws}/  ClusterSecretStore (azurekv: Key Vault · aws: Secrets Manager). 본체는 Helm 차트를 Application 이 직접 설치
 │   └── storageclass-aws/             EKS 기본 StorageClass ebs (gp3 · 암호화). AKS 는 기본 managed-csi 를 쓴다
+├── scripts/
+│   └── grafana.ps1                   Grafana 접속 (점프 서버 SSM 포트 포워딩, 인터넷에 열지 않는다)
 └── apps/
     └── petclinic/                    Helm 차트 (web · was: Deployment · Service · ConfigMap · PDB, Gateway API)
         ├── Chart.yaml
@@ -34,6 +36,13 @@ Argo CD 자체와 root Application 은 infra `bootstrap-argocd/{azure,aws}` 가 
 
 ```bash
 helm template petclinic apps/petclinic -f apps/petclinic/values-azure-prod.yaml
+```
+
+Grafana 는 인터넷에 열지 않는다. infra 의 점프 서버(failover-dr-ec2-jump)를 SSM 포트 포워딩으로 거쳐 들어간다. AWS CLI v2 와 Session Manager plugin 이 있는 Windows PC 에서:
+
+```powershell
+.\scripts\grafana.ps1 aws     # http://localhost:3000  EKS (AWS · DR 관측 대시보드), 노드 IP:30300
+.\scripts\grafana.ps1 azure   # http://localhost:3001  AKS (Azure 대시보드), 내부 LB 172.20.2.200:80
 ```
 
 ## 2. 파이프라인
