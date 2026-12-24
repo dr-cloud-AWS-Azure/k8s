@@ -1,0 +1,156 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-kube-prometheus-stack
+  namespace: argocd
+
+  annotations:
+    # Secret grafana-admin(-3) 다음에 만든다. Prometheus Operator CRD 를 만든다
+    argocd.argoproj.io/sync-wave: "-2"
+
+  # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Helm chart: 업스트림 저장소, 버전 고정. values 는 아래 valuesObject 에 둔다
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 94.7.1
+    helm:
+      # 릴리스 이름이 리소스 이름의 접두어가 된다 (Service monitoring-kube-prometheus-prometheus)
+      releaseName: monitoring
+      valuesObject:
+        kubeControllerManager:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeEtcd:
+          enabled: false
+        # kube-proxy 는 노드의 127.0.0.1 에서만 메트릭을 제공한다
+        kubeProxy:
+          enabled: false
+        # EKS Auto Mode 노드는 CoreDNS 를 노드의 127.0.0.1 에서만 제공한다
+        coreDns:
+          enabled: false
+
+        prometheus:
+          prometheusSpec:
+            # 수집 데이터는 PVC(영구 볼륨)에 둔다. Pod 가 재생성 · 다른 노드로 옮겨져도 데이터가 남는다
+            # 보관: 7일 또는 15GB 중 먼저 닿는 쪽 (볼륨 20Gi 의 75%. 압축 · WAL 여유를 남긴다)
+            retention: 7d
+            retentionSize: 15GB
+
+            # StatefulSet 의 volumeClaimTemplate 으로 PVC 를 만든다
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  # EBS gp3. StorageClass ebs 는 k8s 쪽 aws 전용 addon 이 만든다. 여기서는 이름만 참조한다
+                  storageClassName: ebs
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 20Gi
+
+            # 어느 사이트의 메트릭인지 Alertmanager · Grafana 에서 구분한다
+            externalLabels:
+              site: aws
+              cluster: failover-dr-eks-main
+
+            # 릴리스 레이블이 없는 ServiceMonitor · PodMonitor · PrometheusRule · Probe 도 선택한다
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            probeSelectorNilUsesHelmValues: false
+            scrapeConfigSelectorNilUsesHelmValues: false
+
+            resources:
+              requests:
+                cpu: 200m
+                memory: 1Gi
+              limits:
+                memory: 2Gi
+
+        alertmanager:
+          enabled: true
+          alertmanagerSpec:
+            retention: 24h
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 128Mi
+
+        grafana:
+          # 관리자 계정 Secret 은 Git 에 두지 않는다. External Secrets 가 Key Vault · Secrets Manager 에서 만든다 (addon/monitoring-secrets)
+          # chart 가 생성하는 Secret 은 렌더링마다 비밀번호가 바뀌어 Argo CD 에서 OutOfSync 가 반복된다
+          admin:
+            existingSecret: grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+
+          # Grafana 는 디스크 없이 실행된다. 대시보드는 기동할 때 grafana.com 에서 다운로드해 프로비저닝한다
+          dashboardProviders:
+            dashboardproviders.yaml:
+              apiVersion: 1
+              providers:
+                - name: petclinic
+                  folder: Petclinic
+                  type: file
+                  options:
+                    path: /var/lib/grafana/dashboards/petclinic
+          dashboards:
+            petclinic:
+              # JVM (Micrometer). 변수 application 은 management.metrics.tags.application 값이다
+              jvm-micrometer:
+                gnetId: 4701
+                revision: 10
+                datasource: Prometheus
+
+        prometheusOperator:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+
+        kube-state-metrics:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+
+        prometheus-node-exporter:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # CRD 가 커서(prometheuses 약 840KiB) client-side apply 의 annotation 한도를 넘는다
+      - ServerSideApply=true

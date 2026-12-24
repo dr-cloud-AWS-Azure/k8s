@@ -1,0 +1,76 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-mysql-exporter-rds
+  namespace: argocd
+
+  annotations:
+    # Secret mysql-exporter-rds(-3) · ServiceMonitor CRD(-2) 다음에 만든다
+    argocd.argoproj.io/sync-wave: "-1"
+
+  # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Helm chart: 업스트림 저장소, 버전 고정. values 는 아래 valuesObject 에 둔다
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus-mysql-exporter
+    targetRevision: 2.17.1
+    helm:
+      releaseName: addon-mysql-exporter-rds
+      valuesObject:
+        mysql:
+          # TODO: RDS 를 만든 뒤 엔드포인트로 바꾼다. 지금은 자리표시 값이다
+          host: failover-dr-rds-main.example.invalid
+          port: 3306
+          # 조회 전용 계정 (PROCESS, REPLICATION CLIENT, SELECT 권한만 준다)
+          user: exporter
+          # 비밀번호는 Git 에 두지 않는다. External Secrets 가 Secrets Manager 에서 Secret 을 만든다 (addon/monitoring-secrets/aws)
+          existingPasswordSecret:
+            name: mysql-exporter-rds
+            key: password
+          additionalConfig:
+            - connect-timeout=5
+
+        # 복제 상태 수집기(slave_status)는 기본으로 켜져 있다
+        collectors: {}
+
+        # Prometheus 가 이 exporter 를 수집한다. 알림 규칙은 job="mysql-exporter-rds" 로 찾는다
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+          jobLabel: mysql-exporter-rds
+          additionalLabels: {}
+
+        fullnameOverride: mysql-exporter-rds
+
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # ServiceMonitor CRD 가 아직 없으면 dry-run 을 건너뛰고 재시도한다
+      - SkipDryRunOnMissingResource=true
+    # ServiceMonitor CRD 는 kube-prometheus-stack 이 만든다. CRD 가 생길 때까지 계속 다시 시도한다 (-1 = 무제한)
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

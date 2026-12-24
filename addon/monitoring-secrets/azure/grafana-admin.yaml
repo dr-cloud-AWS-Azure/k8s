@@ -1,0 +1,28 @@
+# Grafana 관리자 계정. External Secrets 가 Key Vault 의 JSON 값을 읽어 Secret grafana-admin 을 만든다
+# Key Vault 비밀 grafana-admin 값: {"username": "...", "password": "..."}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-admin
+  namespace: monitoring
+  annotations:
+    # External Secrets CRD 가 아직 없을 때도 나머지 리소스 동기화를 막지 않는다
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: azurekv
+
+  target:
+    # kube-prometheus-stack 의 grafana.admin.existingSecret 과 같은 이름 · 키
+    name: grafana-admin
+    template:
+      engineVersion: v2
+      data:
+        admin-user: "{{ .username }}"
+        admin-password: "{{ .password }}"
+
+  dataFrom:
+    - extract:
+        key: grafana-admin
