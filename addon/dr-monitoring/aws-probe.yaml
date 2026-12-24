@@ -1,0 +1,26 @@
+# AWS(DR) 앱 감시. EKS 안에서 petclinic web Service 로 HTTP 요청을 보낸다
+# 평상시(Pilot Light)에는 replicas 0 이라 실패가 정상이므로 경고는 걸지 않는다. 전환 훈련 대시보드에서 AWS 앱이 살아나는 시점(RTO)을 본다
+# TODO: 전환 때 외부 입구(ALB Gateway)가 켜지면 외부 주소 감시도 추가한다
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: aws-site
+  namespace: monitoring
+  annotations:
+    # CRD 가 아직 없으면 dry-run 을 건너뛰고 재시도한다
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  jobName: aws-site
+  interval: 30s
+  module: http_2xx
+  prober:
+    # Blackbox Exporter Service (릴리스 이름 addon-blackbox-exporter)
+    url: addon-blackbox-exporter-prometheus-blackbox-exporter.monitoring:9115
+  targets:
+    staticConfig:
+      labels:
+        site: aws
+        check: service
+      static:
+        # apps/petclinic web Service (namespace prod, port 80)
+        - http://web.prod.svc.cluster.local/
