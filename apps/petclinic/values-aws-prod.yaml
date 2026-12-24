@@ -31,4 +31,5 @@ gateway:
     scheme: internet-facing
   # 대상 그룹 헬스체크를 readiness 경로(/actuator/health/readiness)로 바꾼다. 기본 "/" 는 was 에서 401 이라 대상이 unhealthy 가 된다
   awsTargetGroup:
-    apiVersion: gateway.k8s.aws/v1beta1
+    # EKS Auto Mode 의 CRD 는 v1 만 제공한다 (오픈소스 AWS Load Balancer Controller 문서는 v1beta1)
+    apiVersion: gateway.k8s.aws/v1
