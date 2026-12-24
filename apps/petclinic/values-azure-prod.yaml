@@ -19,13 +19,13 @@ externalSecret:
 #   AGC 본체 · Frontend · 서브넷 연결은 infra Terraform 이 만들고, ALB Controller 는 Argo CD add-on(argocd/azure/addon-alb-controller.yaml)이 설치한다
 #   GatewayClass azure-alb-external 은 ALB Controller 가 만들므로 이 차트는 만들지 않는다 (createClass: false)
 #   Frontend 는 Kubernetes 밖에서 관리하므로 Gateway 를 지워도 FQDN 이 바뀌지 않는다 → Azure DNS 레코드가 이 FQDN 을 가리킨다
-# infra 가 AGC 를 만든 뒤 alb-id · Frontend 이름을 채우고 enabled: true 로 바꾼다
+# Frontend FQDN: a4gfb9hrd5btdaes.fz07.alb.azure.com (평상시 Azure DNS 레코드가 가리키는 주소)
 gateway:
-  enabled: false
+  enabled: true
   createClass: false
   className: azure-alb-external
   annotations:
-    alb.networking.azure.io/alb-id: ""   # infra output (AGC 리소스 ID)
+    alb.networking.azure.io/alb-id: /subscriptions/11da5355-4123-4a28-81fe-903e0d3fa673/resourceGroups/failover-dr-rg-main/providers/Microsoft.ServiceNetworking/trafficControllers/failover-dr-agc-main
   addresses:
     - type: alb.networking.azure.io/alb-frontend
-      value: ""                          # infra output (Frontend 이름)
+      value: failover-dr-agc-fe-prod
