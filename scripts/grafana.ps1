@@ -22,7 +22,8 @@ $Jump = aws ec2 describe-instances --region $Region `
 if (-not $Jump -or $Jump -eq 'None') { throw '점프 서버(failover-dr-ec2-jump)가 없거나 꺼져 있다' }
 
 if ($Site -eq 'aws') {
-  $Target = aws ec2 describe-instances --region $Region `
+  # Auto Mode 노드는 AWS 관리 인스턴스라 --include-managed-resources 가 없으면 목록에 나오지 않는다
+  $Target = aws ec2 describe-instances --region $Region --include-managed-resources `
     --filters Name=tag:kubernetes.io/cluster/failover-dr-eks-main,Values=owned Name=instance-state-name,Values=running `
     --query 'Reservations[0].Instances[0].PrivateIpAddress' --output text
   if (-not $Target -or $Target -eq 'None') { throw 'EKS 노드를 찾지 못했다' }
