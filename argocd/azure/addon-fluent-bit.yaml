@@ -1,0 +1,130 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-fluent-bit
+  namespace: argocd
+
+  annotations:
+    # Loki(-2) · ServiceMonitor CRD(-2) 다음에 만든다
+    argocd.argoproj.io/sync-wave: "-1"
+
+  # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Helm chart: 업스트림 저장소, 버전 고정. values 는 아래 valuesObject 에 둔다
+  source:
+    repoURL: https://fluent.github.io/helm-charts
+    chart: fluent-bit
+    targetRevision: 0.59.1
+    helm:
+      releaseName: fluent-bit
+      valuesObject:
+        # 노드마다 하나씩 컨테이너 로그를 읽는다
+        kind: DaemonSet
+
+        # kubernetes 필터(namespace · pod 조회)와 쿠버네티스 이벤트 수집에 쓰는 권한
+        rbac:
+          create: true
+          eventsAccess: true
+
+        resources:
+          requests:
+            cpu: 20m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+
+        # Prometheus 가 Fluent Bit 자체 지표(보낸 줄 수 · 재시도 · 오류)를 수집한다
+        serviceMonitor:
+          enabled: true
+          interval: 30s
+
+        testFramework:
+          enabled: false
+
+        # hostPath 는 /var/log 하나만, 읽기 전용으로 마운트한다
+        # AKS Automatic 은 읽기 전용 /var/log 외의 hostPath 를 거부한다 (ValidatingAdmissionPolicy aks-managed-baseline-hostpath-volumes)
+        # 차트 기본의 /var/lib/docker/containers · /etc/machine-id 는 containerd 노드에 필요 없다
+        # 읽은 위치(DB)는 남기지 않는다. Pod 가 다시 뜨면 tail 은 파일 끝부터 읽는다
+        daemonSetVolumes:
+          - name: varlog
+            hostPath:
+              path: /var/log
+        daemonSetVolumeMounts:
+          - name: varlog
+            mountPath: /var/log
+            readOnly: true
+
+        config:
+          inputs: |
+            [INPUT]
+                Name tail
+                Path /var/log/containers/*.log
+                Exclude_Path /var/log/containers/*_monitoring_fluent-bit-*.log
+                multiline.parser cri, docker
+                Tag kube.*
+                Mem_Buf_Limit 5MB
+                Skip_Long_Lines On
+                Refresh_Interval 10
+
+            [INPUT]
+                Name kubernetes_events
+                Tag k8s_events
+                Kube_URL https://kubernetes.default.svc
+
+          filters: |
+            [FILTER]
+                Name kubernetes
+                Match kube.*
+                Merge_Log On
+                Keep_Log Off
+                K8S-Logging.Parser On
+                K8S-Logging.Exclude On
+                Labels Off
+                Annotations Off
+
+          # Loki 레이블: site · cluster 는 Prometheus externalLabels 와 같은 값이다
+          # 레이블은 적게 둔다 (namespace · pod · container). 나머지는 로그 본문(JSON)으로 검색한다
+          outputs: |
+            [OUTPUT]
+                Name loki
+                Match kube.*
+                Host loki.monitoring.svc.cluster.local
+                Port 3100
+                Labels job=fluent-bit, site=azure, cluster=failover-dr-aks-main, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
+                Line_Format json
+                Retry_Limit 10
+
+            [OUTPUT]
+                Name loki
+                Match k8s_events
+                Host loki.monitoring.svc.cluster.local
+                Port 3100
+                Labels job=k8s-events, site=azure, cluster=failover-dr-aks-main, namespace=$involvedObject['namespace']
+                Line_Format json
+                Retry_Limit 10
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # ServiceMonitor CRD 가 아직 없으면 dry-run 을 건너뛰고 재시도한다
+      - SkipDryRunOnMissingResource=true
+    retry:
+      # 재시도할 때 Git 의 최신 리비전으로 다시 동기화한다
+      refresh: true
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

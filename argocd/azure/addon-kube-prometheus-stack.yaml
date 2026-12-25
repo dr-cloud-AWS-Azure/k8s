@@ -185,6 +185,15 @@ spec:
           # 차트 기본 대시보드(Kubernetes / Node Exporter 등 약 25개)는 DR 관측과 거리가 멀어 끈다
           # 앱 JVM 대시보드는 was 가 Micrometer 지표를 내보낼 때 다시 넣는다
           defaultDashboardsEnabled: false
+          # 로그 조회: 같은 클러스터의 Loki (addon-loki)
+          additionalDataSources:
+            - name: Loki
+              type: loki
+              uid: loki
+              url: http://loki.monitoring.svc.cluster.local:3100
+              access: proxy
+              jsonData:
+                maxLines: 1000
           sidecar:
             dashboards:
               provider:
