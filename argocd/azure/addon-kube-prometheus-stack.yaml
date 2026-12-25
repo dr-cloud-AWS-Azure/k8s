@@ -181,23 +181,19 @@ spec:
             loadBalancerSourceRanges:
               - 192.168.0.0/16
 
-          # Grafana 는 디스크 없이 실행된다. 대시보드는 기동할 때 grafana.com 에서 다운로드해 프로비저닝한다
-          dashboardProviders:
-            dashboardproviders.yaml:
-              apiVersion: 1
-              providers:
-                - name: petclinic
-                  folder: Petclinic
-                  type: file
-                  options:
-                    path: /var/lib/grafana/dashboards/petclinic
-          dashboards:
-            petclinic:
-              # JVM (Micrometer). 변수 application 은 management.metrics.tags.application 값이다
-              jvm-micrometer:
-                gnetId: 4701
-                revision: 10
-                datasource: Prometheus
+          # 대시보드는 이 저장소의 ConfigMap 만 쓴다 (addon/dr-monitoring, addon/monitoring-dashboards)
+          # 차트 기본 대시보드(Kubernetes / Node Exporter 등 약 25개)는 DR 관측과 거리가 멀어 끈다
+          # 앱 JVM 대시보드는 was 가 Micrometer 지표를 내보낼 때 다시 넣는다
+          defaultDashboardsEnabled: false
+          sidecar:
+            dashboards:
+              provider:
+                # sidecar 가 읽은 대시보드를 한 폴더에 모은다
+                folder: failover-dr
+          # 홈 화면: Azure (AKS · Active). sidecar 가 /tmp/dashboards/<ConfigMap 키> 로 쓴다
+          grafana.ini:
+            dashboards:
+              default_home_dashboard_path: /tmp/dashboards/failover-dr-azure.json
 
         prometheusOperator:
           # Operator 가 kubelet 수집용 Service · Endpoints 를 만든다. 기본 위치 kube-system 은 AKS Automatic 이 막으므로 monitoring 에 만든다
