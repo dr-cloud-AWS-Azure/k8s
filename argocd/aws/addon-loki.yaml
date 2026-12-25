@@ -1,0 +1,116 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: addon-loki
+  namespace: argocd
+
+  annotations:
+    # 로그 저장소. Fluent Bit(-1) 보다 먼저 만든다
+    argocd.argoproj.io/sync-wave: "-2"
+
+  # Application 을 삭제하면 배포한 리소스도 함께 삭제한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # Helm chart: 업스트림 저장소, 버전 고정. values 는 아래 valuesObject 에 둔다
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: loki
+    targetRevision: 7.8.0
+    helm:
+      # Service loki.monitoring:3100 (Fluent Bit 이 보내고 Grafana 가 조회한다)
+      releaseName: loki
+      valuesObject:
+        # 단일 바이너리 1개 + PVC. 클러스터 하나의 로그 7일치라 분산 구성(read · write · backend)은 쓰지 않는다
+        deploymentMode: SingleBinary
+        loki:
+          # 테넌트 구분 없음 (X-Scope-OrgID 불필요)
+          auth_enabled: false
+          commonConfig:
+            replication_factor: 1
+          storage:
+            type: filesystem
+          schemaConfig:
+            configs:
+              - from: "2026-12-01"
+                store: tsdb
+                object_store: filesystem
+                schema: v13
+                index:
+                  prefix: index_
+                  period: 24h
+          # 7일 지난 로그는 compactor 가 지운다
+          limits_config:
+            retention_period: 168h
+          compactor:
+            retention_enabled: true
+            delete_request_store: filesystem
+          pattern_ingester:
+            enabled: false
+          ruler:
+            enabled: false
+          # AKS Automatic 배포 보호 장치는 liveness · readiness probe 를 요구한다 (차트 기본은 readiness 만)
+          livenessProbe:
+            tcpSocket:
+              port: http-metrics
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 5
+
+        singleBinary:
+          replicas: 1
+          persistence:
+            enabled: true
+            size: 10Gi
+            storageClass: ebs
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+
+        # 분산 구성 · 캐시 · 게이트웨이 · 자체 점검은 쓰지 않는다
+        read:
+          replicas: 0
+        write:
+          replicas: 0
+        backend:
+          replicas: 0
+        gateway:
+          enabled: false
+        chunksCache:
+          enabled: false
+        resultsCache:
+          enabled: false
+        lokiCanary:
+          enabled: false
+        test:
+          enabled: false
+        minio:
+          enabled: false
+        sidecar:
+          rules:
+            enabled: false
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      # 재시도할 때 Git 의 최신 리비전으로 다시 동기화한다
+      refresh: true
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

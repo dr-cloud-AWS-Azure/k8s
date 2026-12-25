@@ -1366,6 +1366,83 @@ data:
               }
             }
           ]
+        },
+        {
+          "id": 28,
+          "type": "row",
+          "title": "로그 (Loki)",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 55,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 29,
+          "type": "logs",
+          "title": "앱 로그 (namespace prod-petclinic)",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "description": "Fluent Bit 가 /var/log/containers 를 읽어 Loki 로 보낸다. 7일 보관",
+          "gridPos": {
+            "x": 0,
+            "y": 56,
+            "w": 24,
+            "h": 10
+          },
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "{site=\"azure\", namespace=\"prod-petclinic\"}"
+            }
+          ]
+        },
+        {
+          "id": 30,
+          "type": "logs",
+          "title": "쿠버네티스 Warning 이벤트 (전체 namespace)",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "description": "Pod 재시작 · 스케줄 실패 · 이미지 오류 같은 이벤트. Fluent Bit kubernetes_events 입력",
+          "gridPos": {
+            "x": 0,
+            "y": 66,
+            "w": 24,
+            "h": 8
+          },
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "{site=\"azure\", job=\"k8s-events\"} |= `\"type\":\"Warning\"`"
+            }
+          ]
         }
       ]
     }
