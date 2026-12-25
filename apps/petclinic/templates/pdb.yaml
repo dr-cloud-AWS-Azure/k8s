@@ -1,6 +1,7 @@
 {{- range $name := list "web" "was" }}
 {{- $app := index $.Values $name }}
-{{- if and $app.enabled $app.pdb.enabled }}
+{{- /* replicas 가 1 이하면 만들지 않는다. minAvailable 1 · replicas 1 이면 허용 중단이 0 이라 노드 정리(Karpenter · AKS 노드 자동 프로비저닝)와 노드 업그레이드가 막힌다 */}}
+{{- if and $app.enabled $app.pdb.enabled (gt (int $app.replicas) 1) }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
