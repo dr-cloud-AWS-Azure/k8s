@@ -153,12 +153,13 @@ spec:
             userKey: admin-user
             passwordKey: admin-password
 
+          # 실제 사용량 최대 약 470Mi (2026-12-25 AKS)
           resources:
             requests:
               cpu: 50m
-              memory: 256Mi
-            limits:
               memory: 512Mi
+            limits:
+              memory: 1Gi
 
           # 접속: 점프 서버(SSM 포트 포워딩)가 노드 IP:30300 으로 들어온다. 인터넷에는 열지 않는다
           # 로드밸런서 비용을 피해 NodePort 를 쓴다. 노드 IP 는 Auto Mode 가 노드를 바꾸면 달라지므로 접속할 때 찾는다
@@ -181,6 +182,13 @@ spec:
               jsonData:
                 maxLines: 1000
           sidecar:
+            # 대시보드 · 데이터 소스 사이드카. requests 를 직접 둔다 (AKS 와 같은 구성)
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
             dashboards:
               provider:
                 # sidecar 가 읽은 대시보드를 한 폴더에 모은다
@@ -191,6 +199,14 @@ spec:
               default_home_dashboard_path: /tmp/dashboards/dr-drill.json
 
         prometheusOperator:
+          # Prometheus · Alertmanager 파드의 config-reloader 사이드카
+          prometheusConfigReloader:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
           resources:
             requests:
               cpu: 50m
