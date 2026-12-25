@@ -161,12 +161,13 @@ spec:
             userKey: admin-user
             passwordKey: admin-password
 
+          # 실제 사용량 최대 약 470Mi (2026-12-25 AKS)
           resources:
             requests:
-              cpu: 50m
-              memory: 256Mi
-            limits:
+              cpu: 100m
               memory: 512Mi
+            limits:
+              memory: 1Gi
 
           # 접속: AWS 점프 서버(SSM 포트 포워딩)에서 VPN 을 거쳐 들어온다. 인터넷에는 열지 않는다
           # Azure 내부 로드밸런서. IP 를 고정해 점프 서버 보안 그룹과 접속 명령이 바뀌지 않게 한다
@@ -195,6 +196,14 @@ spec:
               jsonData:
                 maxLines: 1000
           sidecar:
+            # 대시보드 · 데이터 소스 사이드카. AKS Automatic 배포 보호 장치는 requests 가 없는 컨테이너에 cpu 500m · memory 2Gi 를 넣는다 (사이드카 2개 = 4Gi)
+            # 최솟값(cpu 100m · memory 100Mi)으로 직접 둔다
+            resources:
+              requests:
+                cpu: 100m
+                memory: 100Mi
+              limits:
+                memory: 128Mi
             dashboards:
               provider:
                 # sidecar 가 읽은 대시보드를 한 폴더에 모은다
@@ -205,6 +214,14 @@ spec:
               default_home_dashboard_path: /tmp/dashboards/failover-dr-azure.json
 
         prometheusOperator:
+          # Prometheus · Alertmanager 파드의 config-reloader 사이드카. 차트 기본은 requests 가 없어 AKS 가 cpu 500m · memory 2Gi 씩 넣는다
+          prometheusConfigReloader:
+            resources:
+              requests:
+                cpu: 100m
+                memory: 100Mi
+              limits:
+                memory: 128Mi
           # Operator 가 kubelet 수집용 Service · Endpoints 를 만든다. 기본 위치 kube-system 은 AKS Automatic 이 막으므로 monitoring 에 만든다
           kubeletService:
             namespace: monitoring
