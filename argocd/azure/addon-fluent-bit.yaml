@@ -31,10 +31,12 @@ spec:
           create: true
           eventsAccess: true
 
+        # AKS Automatic 배포 보호 장치가 requests 를 최소 cpu 100m · memory 100Mi 로 올린다
+        # 처음부터 그 값으로 둬서 Argo CD 가 OutOfSync 로 보지 않게 한다
         resources:
           requests:
-            cpu: 20m
-            memory: 64Mi
+            cpu: 100m
+            memory: 100Mi
           limits:
             memory: 256Mi
 
