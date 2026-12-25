@@ -37,6 +37,7 @@ web:
     limits:
       memory: 512Mi
 
+  # replicas 가 2 이상일 때만 만든다 (1 이면 노드 정리를 막으므로 두지 않는다)
   pdb:
     enabled: true
     minAvailable: 1
@@ -62,6 +63,7 @@ was:
       memory: 256Mi
     limits:
       memory: 512Mi
+  # replicas 가 2 이상일 때만 만든다 (1 이면 노드 정리를 막으므로 두지 않는다)
   pdb:
     enabled: true
     minAvailable: 1
