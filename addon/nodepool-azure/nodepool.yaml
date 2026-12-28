@@ -1,0 +1,64 @@
+# AKS 시스템 파드(gatekeeper · azure-policy)용 2코어 노드
+#   기본 system-surge 풀은 4코어 노드를 3대 만드는데, 파드 요청은 노드마다 0.5코어 안팎이라 대부분 비어 있다
+#   AKS 가 관리하는 기본 풀은 고치면 되돌려질 수 있어 그대로 두고, 이 풀을 먼저 쓰게 한다
+#   2코어 노드를 만들 수 없으면 기본 system-surge 풀이 대신 만든다
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: failover-dr-system
+
+spec:
+  # 값이 클수록 먼저 쓴다. 기본 풀은 0 이다
+  weight: 50
+
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 0s
+    # 한 번에 한 대씩만 바꾼다
+    budgets:
+      - nodes: "1"
+
+  template:
+    metadata:
+      labels:
+        # 시스템 파드가 이 라벨이 있는 노드를 선호한다
+        kubernetes.azure.com/mode: system
+        # Karpenter 가 Cilium DaemonSet 이 쓸 자원을 계산하는 데 필요하다
+        kubernetes.azure.com/ebpf-dataplane: cilium
+
+    spec:
+      nodeClassRef:
+        group: karpenter.azure.com
+        kind: AKSNodeClass
+        name: failover-dr-system
+
+      expireAfter: Never
+
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+        - key: karpenter.azure.com/sku-family
+          operator: In
+          values: ["D"]
+        - key: karpenter.azure.com/sku-cpu
+          operator: In
+          values: ["2"]
+
+      # 앱 파드는 들어오지 못하게 한다
+      taints:
+        - key: CriticalAddonsOnly
+          value: "true"
+          effect: NoSchedule
+
+      # Cilium 이 준비되기 전에는 파드를 받지 않는다
+      startupTaints:
+        - key: node.cilium.io/agent-not-ready
+          value: "true"
+          effect: NoExecute

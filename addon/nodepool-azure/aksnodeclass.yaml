@@ -1,0 +1,10 @@
+# AKS 기본 NodeClass(system-surge)와 같지만 LocalDNS 를 쓰지 않는다
+#   LocalDNS 는 4 vCPU 이상이 필요해, 켜 두면(mode: Required) 2코어 VM 이 후보에서 빠진다
+#   이 노드의 파드는 노드 안 DNS 대신 클러스터 CoreDNS 를 쓴다
+apiVersion: karpenter.azure.com/v1beta1
+kind: AKSNodeClass
+metadata:
+  name: failover-dr-system
+
+spec:
+  imageFamily: AzureLinux

@@ -15,6 +15,7 @@ k8s/
 │   └── aws/                          EKS 의 root 가 보는 경로 (petclinic-prod · addon-storageclass-aws)
 ├── addon/                            클러스터 add-on (External Secrets, Prometheus · Grafana 등)
 │   ├── external-secrets/{azure,aws}/  ClusterSecretStore (azurekv: Key Vault · aws: Secrets Manager). 본체는 Helm 차트를 Application 이 직접 설치
+│   ├── nodepool-azure/               AKS 시스템 파드용 2코어 NodePool (기본 풀은 4코어)
 │   └── storageclass-aws/             EKS 기본 StorageClass ebs (gp3 · 암호화). AKS 는 기본 managed-csi 를 쓴다
 ├── scripts/
 │   └── grafana.ps1                   Grafana 접속 (점프 서버 SSM 포트 포워딩, 인터넷에 열지 않는다)
